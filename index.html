@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#020304">
+  <meta name="description" content="Eve — a friendly robot face for your exhibition.">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="eve-icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <title>Eve</title>
+</head>
+<body>
+  <main id="stage" aria-label="Eve robot face">
+    <div class="ambient ambient-a"></div><div class="ambient ambient-b"></div>
+    <div id="face" class="face mood-idle" role="img" aria-label="Eve is awake">
+      <div class="eyes">
+        <div class="eye eye-left"><i class="shine"></i></div>
+        <div class="eye eye-right"><i class="shine"></i></div>
+      </div>
+      <div class="cheek cheek-left"></div><div class="cheek cheek-right"></div>
+      <div class="mouth-wrap"><div id="mouth" class="mouth"></div></div>
+    </div>
+    <div id="caption" aria-live="polite"></div>
+    <div id="hint" class="hint">Tap once to wake Eve</div>
+    <button id="settingsHotspot" aria-label="Open Eve settings. Press and hold."></button>
+  </main>
+
+  <section id="settings" class="settings hidden" aria-label="Eve settings">
+    <header class="settings-header">
+      <button id="closeSettings" class="icon-button" aria-label="Close settings">←</button>
+      <div><div class="eyebrow">EVE / CONTROL PANEL</div><h1>Make yourself at home.</h1></div>
+      <span class="live-pill"><i></i> SYSTEM READY</span>
+    </header>
+    <div class="settings-grid">
+      <article class="panel voice-panel">
+        <div class="panel-title"><span class="panel-icon">◖</span><div><h2>Voice & listening</h2><p>Give Eve a voice, then say hello.</p></div></div>
+        <label class="field-label" for="voiceSelect">Voice</label>
+        <select id="voiceSelect"><option value="">Loading voices…</option></select>
+        <div class="range-row"><label class="field-label" for="rate">Speaking pace</label><span id="rateValue">1.0×</span></div>
+        <input id="rate" type="range" min="0.75" max="1.25" step="0.05" value="1">
+        <div class="toggle-row"><div><b>Wake word</b><small>“Hey Eve” or “Hello Eve”</small></div><button id="wakeToggle" class="toggle on" role="switch" aria-checked="true"><i></i></button></div>
+        <div class="button-row"><button id="listenButton" class="primary-button">⌁ &nbsp; Start listening</button><button id="testVoice" class="secondary-button">Test voice</button></div>
+        <p id="speechStatus" class="status-line">Speech is ready when you are.</p>
+      </article>
+
+      <article class="panel about-panel">
+        <div class="panel-title"><span class="panel-icon">✳</span><div><h2>Meet Eve</h2><p>Her exhibition answers</p></div></div>
+        <label class="field-label" for="creator">Built by</label>
+        <input id="creator" type="text" maxlength="48" placeholder="Add your name or team">
+        <div class="fact-card"><span>01</span><div><b>Who are you?</b><p>“I’m Eve, a curious little robot with a big smile.”</p></div></div>
+        <div class="fact-card"><span>02</span><div><b>Who built you?</b><p id="builderPreview">“I was built by my brilliant human team.”</p></div></div>
+        <div class="fact-card"><span>03</span><div><b>What can you do?</b><p>“I can chat, listen, and make this exhibition a little more fun!”</p></div></div>
+      </article>
+
+      <article class="panel camera-panel">
+        <div class="panel-title"><span class="panel-icon">◎</span><div><h2>Look around</h2><p>Optional camera preview for tracking experiments.</p></div></div>
+        <div class="camera-frame"><video id="camera" autoplay muted playsinline></video><div id="cameraEmpty"><span>◎</span><small>Camera is off</small></div></div>
+        <div class="camera-actions"><button id="cameraButton" class="secondary-button">Enable camera</button><span class="privacy-note">Preview stays on this device.</span></div>
+      </article>
+      <article class="panel tips-panel">
+        <div class="panel-title"><span class="panel-icon">✧</span><div><h2>Exhibition mode</h2><p>A few ideas for Eve’s next trick.</p></div></div>
+        <div class="tip"><span>01</span><p><b>Make her look at people</b><br>Use the camera preview as a starting point for face tracking.</p></div>
+        <div class="tip"><span>02</span><p><b>Give her a body</b><br>Connect simple expressions to LEDs or a microcontroller over Bluetooth.</p></div>
+        <div class="tip"><span>03</span><p><b>Keep her on stage</b><br>Open this page in Chrome and choose “Add to Home screen”.</p></div>
+      </article>
+    </div>
+    <footer><span>EVE <i>●</i> EXHIBITION EDITION</span><button id="fullscreenButton">⛶ &nbsp; Fullscreen</button></footer>
+  </section>
+  <script src="app.js"></script>
+</body>
+</html>
