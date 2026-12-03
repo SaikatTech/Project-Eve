@@ -1,13 +1,18 @@
 # Eve — robot face
 
-A full-screen, installable web face for an Android tablet exhibition. The face is the home screen; press and hold anywhere on it to open Eve’s control panel.
+A full-screen, installable Android tablet face for a robot exhibition. Tap Eve once to start the microphone; after that she listens for “Hey Eve” or “Hello Eve”. Press and hold the face to open her settings.
 
-## Put it on GitHub Pages
+## Publish with GitHub Pages
 
-1. Add these files to the root of a GitHub repository.
-2. In the repository, open **Settings → Pages** and publish from the `main` branch and `/ (root)`.
-3. Open the published HTTPS address in Chrome on the Lenovo tablet.
-4. Tap Eve once and allow microphone access. She will then listen for **“Hey Eve”** or **“Hello Eve”**. Press and hold the face to change her voice or try the optional camera preview.
-5. In Chrome, use **⋮ → Add to Home screen** to install the app. Open it from the home screen for a cleaner, full-screen view. Connect the tablet to the Bluetooth speaker in Android Bluetooth settings.
+1. Upload the files in this bundle to the root of a GitHub repository.
+2. In **Settings → Pages**, publish from the `main` branch and `/ (root)`.
+3. Open the HTTPS site in Chrome on the tablet, tap Eve once, and allow microphone access.
+4. In Chrome, choose **⋮ → Add to Home screen** to install it. Pair the Bluetooth speaker in Android Bluetooth settings.
 
-The microphone and camera require HTTPS and browser permission. Browser speech recognition is available in Chrome on many Android devices, but support and voice choices depend on the tablet and its installed speech services. Eve’s exhibition answers are built in and work without an API key or network connection; the browser’s speech recognition service may use the network. The camera preview is optional and currently does not perform face detection.
+## Improve Android speech
+
+Wake-word recognition is supplied by the browser and Android speech service, so it can be more sensitive to accent, network, and background noise than desktop Chrome. In Eve’s settings, choose the closest English listening accent. Keep Chrome open while the robot is in use. If recognition stops, the app attempts to reconnect; its settings panel reports the browser’s microphone or speech-service error.
+
+Eve’s available speaking voices come from Android’s text-to-speech engine. To add more, open Android **Settings → Accessibility → Text-to-speech output**, choose the preferred engine, then tap **Install voice data** and download English voices. Return to Eve’s settings and tap **Refresh voices**. The exact menu names vary by Lenovo/Android version. A website cannot install system voices itself. See [Android’s voice setup help](https://support.google.com/accessibility/android/answer/6006983).
+
+The camera preview is optional and currently does not perform face detection. Microphone and camera access require browser permission and an HTTPS site. The exhibition answers are built in; no API key is needed. Speech recognition may use the browser’s online service.

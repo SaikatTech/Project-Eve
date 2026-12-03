@@ -19,7 +19,7 @@
         <div class="eye eye-right"><i class="shine"></i></div>
       </div>
       <div class="cheek cheek-left"></div><div class="cheek cheek-right"></div>
-      <div class="mouth-wrap"><div id="mouth" class="mouth"></div></div>
+      <div class="mouth-wrap"><svg id="mouth" class="mouth" viewBox="0 0 220 110" aria-hidden="true"><path d="M5 7 C26 6 35 31 62 43 C99 61 121 61 158 43 C185 31 194 6 215 7 C211 51 182 93 110 102 C38 93 9 51 5 7Z" fill="currentColor"/></svg></div>
     </div>
     <div id="caption" aria-live="polite"></div>
     <div id="hint" class="hint">Tap once to wake Eve</div>
@@ -37,6 +37,10 @@
         <div class="panel-title"><span class="panel-icon">◖</span><div><h2>Voice & listening</h2><p>Give Eve a voice, then say hello.</p></div></div>
         <label class="field-label" for="voiceSelect">Voice</label>
         <select id="voiceSelect"><option value="">Loading voices…</option></select>
+        <div class="voice-tools"><button id="refreshVoices" class="text-button">↻ Refresh voices</button><span id="voiceCount">Looking for English voices…</span></div>
+        <p class="voice-help">More voices come from Android, not this page. In tablet Settings, open <b>Text-to-speech output</b> → install English voice data, then refresh here. <a href="https://support.google.com/accessibility/android/answer/6006983" target="_blank" rel="noreferrer">Android voice setup help ↗</a></p>
+        <label class="field-label" for="recognitionLanguage">Listening accent</label>
+        <select id="recognitionLanguage"><option value="en-IN">English (India)</option><option value="en-US">English (United States)</option><option value="en-GB">English (United Kingdom)</option><option value="en-AU">English (Australia)</option></select>
         <div class="range-row"><label class="field-label" for="rate">Speaking pace</label><span id="rateValue">1.0×</span></div>
         <input id="rate" type="range" min="0.75" max="1.25" step="0.05" value="1">
         <div class="toggle-row"><div><b>Wake word</b><small>“Hey Eve” or “Hello Eve”</small></div><button id="wakeToggle" class="toggle on" role="switch" aria-checked="true"><i></i></button></div>

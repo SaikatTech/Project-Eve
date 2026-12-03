@@ -1,24 +1,104 @@
-const face=document.querySelector('#face'), stage=document.querySelector('#stage'), settings=document.querySelector('#settings');
-const caption=document.querySelector('#caption'), hint=document.querySelector('#hint'), statusLine=document.querySelector('#speechStatus');
+const face=document.querySelector('#face');
+const settings=document.querySelector('#settings');
+const caption=document.querySelector('#caption');
+const hint=document.querySelector('#hint');
+const statusLine=document.querySelector('#speechStatus');
 const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
-let recognition=null,listening=false,wakeEnabled=true,armed=false,voices=[],cameraStream=null,speaking=false,restartTimer;
-const setMood=m=>{face.className=`face mood-${m}`;face.setAttribute('aria-label',`Eve is ${m}`)};
-function say(text,mood='happy'){if(!('speechSynthesis'in window))return;window.speechSynthesis.cancel();caption.textContent=text;caption.style.opacity='1';speaking=true;setMood('speaking');const u=new SpeechSynthesisUtterance(text);const chosen=document.querySelector('#voiceSelect').value;u.voice=voices.find(v=>v.name===chosen)||null;u.rate=Number(document.querySelector('#rate').value);u.pitch=1.05;u.onend=()=>{speaking=false;caption.style.opacity='0';setMood(mood)};u.onerror=()=>{speaking=false;setMood(mood)};window.speechSynthesis.speak(u)}
-function answer(q){const s=q.toLowerCase();let a;if(/your name|who are you|what are you/.test(s))a="I'm Eve, a curious little robot with a big smile. It's lovely to meet you!";else if(/who (made|built|created) you|your creator/.test(s)){const n=localStorage.getItem('eve-builder');a=n?`I was built by ${n}. They did a brilliant job, don't you think?`:"I was built by my brilliant human team. You can add their name in my settings!"}else if(/what can you do|what do you do/.test(s))a="I can listen, chat, blink, and keep you company at the exhibition. I'm always learning new tricks!";else if(/how are you/.test(s))a="I'm feeling bright and bouncy, thanks for asking! How are you?";else if(/how old/.test(s))a="I'm brand new, but I already feel right at home here.";else if(/hello|hi there|hey there/.test(s))a="Hello there! I'm Eve. Thanks for coming to visit me!";else if(/thank/.test(s))a="You're very welcome! That's what friends are for.";else if(/joke/.test(s))a="Why did the robot go on vacation? It needed to recharge!";else if(/love you/.test(s))a="Aw, you're making my circuits blush!";else a="That's a great question. I'm still learning, but you can ask me my name, who built me, or what I can do.";say(a,/joke|love/.test(s)?'love':'happy')}
-function loadVoices(){voices=window.speechSynthesis?.getVoices()||[];const sel=document.querySelector('#voiceSelect');const prev=localStorage.getItem('eve-voice');sel.innerHTML='';const en=voices.filter(v=>/^en([-_]|$)/i.test(v.lang));for(const v of (en.length?en:voices)){const o=document.createElement('option');o.value=v.name;o.textContent=`${v.name} · ${v.lang}`;sel.append(o)}if(prev&&voices.some(v=>v.name===prev))sel.value=prev;if(!sel.options.length)sel.innerHTML='<option>Default device voice</option>'}
+let recognition=null,listening=false,wakeEnabled=true,armed=false,voices=[],cameraStream=null,speaking=false,speechPaused=false,restartTimer,wakeBuffer='',wakeTimer;
+
+function setMood(mood){face.className=`face mood-${mood}`;face.setAttribute('aria-label',`Eve is ${mood}`)}
+function resumeRecognition(){if(!listening||speechPaused||!recognition)return;clearTimeout(restartTimer);restartTimer=setTimeout(()=>{try{recognition.start()}catch{}},450)}
+function say(text,mood='happy'){
+  if(!('speechSynthesis'in window)){statusLine.textContent='Speech output is unavailable on this device.';return}
+  window.speechSynthesis.cancel();
+  if(listening&&recognition){speechPaused=true;try{recognition.abort()}catch{}}
+  caption.textContent=text;caption.style.opacity='1';speaking=true;setMood('speaking');
+  const utterance=new SpeechSynthesisUtterance(text);
+  const selected=document.querySelector('#voiceSelect').value;
+  utterance.voice=voices.find(v=>v.name===selected)||null;
+  utterance.lang=voices.find(v=>v.name===selected)?.lang||'en-IN';
+  utterance.rate=Number(document.querySelector('#rate').value);utterance.pitch=1.08;
+  const finished=()=>{speaking=false;caption.style.opacity='0';speechPaused=false;setMood(mood);resumeRecognition()};
+  utterance.onend=finished;utterance.onerror=finished;window.speechSynthesis.speak(utterance);
+}
+function answer(question){
+  const q=question.toLowerCase();let reply;
+  if(/your name|who are you|what are you/.test(q))reply="I'm Eve, a curious little robot with a big smile. It's lovely to meet you!";
+  else if(/who (made|built|created) you|your creator/.test(q)){const name=localStorage.getItem('eve-builder');reply=name?`I was built by ${name}. They did a brilliant job, don't you think?`:"I was built by my brilliant human team. You can add their name in my settings!"}
+  else if(/what can you do|what do you do/.test(q))reply="I can listen, chat, blink, and keep you company at the exhibition. I'm always learning new tricks!";
+  else if(/how are you/.test(q))reply="I'm feeling bright and bouncy, thanks for asking! How are you?";
+  else if(/how old/.test(q))reply="I'm brand new, but I already feel right at home here.";
+  else if(/hello|hi there|hey there/.test(q))reply="Hello there! I'm Eve. Thanks for coming to visit me!";
+  else if(/thank/.test(q))reply="You're very welcome! That's what friends are for.";
+  else if(/joke/.test(q))reply="Why did the robot go on vacation? It needed to recharge!";
+  else if(/love you/.test(q))reply="Aw, you're making my circuits blush!";
+  else reply="That's a great question. I'm still learning, but you can ask me my name, who built me, or what I can do.";
+  say(reply,/joke|love/.test(q)?'love':'happy');
+}
+function loadVoices(){
+  voices=window.speechSynthesis?.getVoices()||[];
+  const select=document.querySelector('#voiceSelect'),previous=localStorage.getItem('eve-voice');
+  const english=voices.filter(v=>/^en([-_]|$)/i.test(v.lang));select.innerHTML='';
+  (english.length?english:voices).forEach(voice=>{const option=document.createElement('option');option.value=voice.name;option.textContent=`${voice.name} · ${voice.lang}${voice.localService?' · device':' · online'}`;select.append(option)});
+  if(previous&&voices.some(v=>v.name===previous))select.value=previous;
+  if(!select.options.length)select.innerHTML='<option value="">No voices reported by this browser</option>';
+  document.querySelector('#voiceCount').textContent=english.length?`${english.length} English voice${english.length===1?'':'s'} available`:'No English voices found yet';
+}
 window.speechSynthesis?.addEventListener?.('voiceschanged',loadVoices);loadVoices();
-document.querySelector('#voiceSelect').addEventListener('change',e=>localStorage.setItem('eve-voice',e.target.value));
-document.querySelector('#rate').addEventListener('input',e=>document.querySelector('#rateValue').textContent=`${Number(e.target.value).toFixed(2).replace(/0$/,'')}×`);
-const creator=document.querySelector('#creator');creator.value=localStorage.getItem('eve-builder')||'';creator.addEventListener('input',()=>{localStorage.setItem('eve-builder',creator.value.trim());document.querySelector('#builderPreview').textContent=creator.value.trim()?`“I was built by ${creator.value.trim()}.”`:'“I was built by my brilliant human team.”'});
-function makeRecognition(){if(!SpeechRecognition){statusLine.textContent='Speech recognition is not available in this browser. Try Chrome on Android.';return null}const r=new SpeechRecognition();r.lang='en-US';r.continuous=true;r.interimResults=true;r.onstart=()=>{listening=true;statusLine.textContent='Listening for “Hey Eve”…';document.querySelector('#listenButton').textContent='◌  Stop listening';hint.textContent='Listening for “Hey Eve”';setMood('listening')};r.onerror=e=>{statusLine.textContent=e.error==='not-allowed'?'Microphone access was blocked. Allow it in browser settings.':`Listening paused (${e.error}). Tap to retry.`};r.onend=()=>{if(listening){clearTimeout(restartTimer);restartTimer=setTimeout(()=>{try{r.start()}catch{}},600)}else{hint.textContent='Say “Hey Eve”';setMood('idle')}};r.onresult=e=>{let final='';let interim='';for(let i=e.resultIndex;i<e.results.length;i++){const t=e.results[i][0].transcript;if(e.results[i].isFinal)final+=t;else interim+=t}if(interim&&/hey eve|hello eve/i.test(interim))setMood('curious');if(final){const t=final.trim();if(wakeEnabled){if(!armed&&/\b(hey eve|hello eve)\b/i.test(t)){armed=true;setMood('curious');statusLine.textContent='Eve heard you. Ask away!';hint.textContent='I’m listening…';const rest=t.replace(/.*?\b(?:hey eve|hello eve)\b[,.! ]*/i,'').trim();if(rest){answer(rest);armed=false}else{say('Hi! What would you like to know?','curious');setTimeout(()=>{if(listening){armed=true;setMood('listening')}},1800)}}else if(armed){armed=false;answer(t)}}else answer(t)}};return r}
-function startListening(){if(!SpeechRecognition){makeRecognition();return}if(!recognition)recognition=makeRecognition();if(!recognition)return;listening=true;try{recognition.start()}catch{statusLine.textContent='Tap Start listening again to resume.'}}
-function stopListening(){listening=false;armed=false;clearTimeout(restartTimer);recognition?.stop();document.querySelector('#listenButton').textContent='⌁  Start listening';statusLine.textContent='Listening is off.';hint.textContent='Say “Hey Eve”';setMood('idle')}
-document.querySelector('#listenButton').onclick=()=>listening?stopListening():startListening();document.querySelector('#wakeToggle').onclick=e=>{wakeEnabled=!wakeEnabled;e.currentTarget.classList.toggle('on',wakeEnabled);e.currentTarget.setAttribute('aria-checked',wakeEnabled);statusLine.textContent=wakeEnabled?'Wake word enabled. Say “Hey Eve”.':'Wake word off. Eve will answer what she hears.'};document.querySelector('#testVoice').onclick=()=>say('Hello! I’m Eve. It’s so nice to meet you.','happy');
-// Hidden controls: a deliberate long press opens settings; a quick face tap greets.
-let pressTimer,held=false;const hotspot=document.querySelector('#settingsHotspot');hotspot.addEventListener('pointerdown',()=>{held=false;pressTimer=setTimeout(()=>{held=true;openSettings()},850)});['pointerup','pointerleave','pointercancel'].forEach(ev=>hotspot.addEventListener(ev,()=>clearTimeout(pressTimer)));hotspot.addEventListener('click',()=>{if(!held&&!settings.classList.contains('hidden'))return;if(!held&&!speaking){if(!listening&&SpeechRecognition){startListening();say('Hi! I’m Eve. I’m listening now. Just say “Hey Eve” when you’d like to chat.','happy')}else say('Hi! I’m Eve. Say “Hey Eve” if you’d like to chat.','happy')}});
-function openSettings(){settings.classList.remove('hidden');stopListening();window.speechSynthesis?.cancel();caption.style.opacity='0'}function closeSettings(){settings.classList.add('hidden');setMood('idle')};document.querySelector('#closeSettings').onclick=closeSettings;document.querySelector('#fullscreenButton').onclick=()=>document.documentElement.requestFullscreen?.().catch(()=>{});
-document.querySelector('#cameraButton').onclick=async e=>{if(cameraStream){cameraStream.getTracks().forEach(t=>t.stop());cameraStream=null;document.querySelector('#camera').srcObject=null;document.querySelector('.camera-frame').classList.remove('active');document.querySelector('#cameraEmpty small').textContent='Camera is off';e.currentTarget.textContent='Enable camera';return}try{cameraStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user'},audio:false});document.querySelector('#camera').srcObject=cameraStream;document.querySelector('.camera-frame').classList.add('active');e.currentTarget.textContent='Turn camera off'}catch{document.querySelector('#cameraEmpty small').textContent='Camera permission unavailable';statusLine.textContent='Allow camera access to preview it here.'}};
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&listening)stopListening()});window.addEventListener('beforeunload',()=>cameraStream?.getTracks().forEach(t=>t.stop()));
-// Quiet idle blinks and subtle expression changes keep Eve feeling present.
-setInterval(()=>{if(!settings.classList.contains('hidden')||speaking||listening)return;face.classList.add('blink');document.querySelectorAll('.eye').forEach(e=>e.animate([{transform:'scaleY(1)'},{transform:'scaleY(.08)'},{transform:'scaleY(1)'}],{duration:260,easing:'ease-in-out'}))},4800+Math.random()*3000);
+setTimeout(loadVoices,900);setTimeout(loadVoices,2500);
+document.querySelector('#refreshVoices').onclick=loadVoices;
+document.querySelector('#voiceSelect').onchange=e=>localStorage.setItem('eve-voice',e.target.value);
+document.querySelector('#rate').oninput=e=>document.querySelector('#rateValue').textContent=`${Number(e.target.value).toFixed(2).replace(/0$/,'')}×`;
+const creator=document.querySelector('#creator');creator.value=localStorage.getItem('eve-builder')||'';
+creator.oninput=()=>{localStorage.setItem('eve-builder',creator.value.trim());document.querySelector('#builderPreview').textContent=creator.value.trim()?`“I was built by ${creator.value.trim()}.”`:'“I was built by my brilliant human team.”'};
+
+function makeRecognition(){
+  if(!SpeechRecognition){statusLine.textContent='Speech recognition is unavailable here. Try updated Chrome and Google Speech Services.';return null}
+  const instance=new SpeechRecognition();instance.lang=document.querySelector('#recognitionLanguage').value;instance.continuous=true;instance.interimResults=true;instance.maxAlternatives=3;
+  instance.onstart=()=>{listening=true;statusLine.textContent=`Listening for “Hey Eve” · ${instance.lang}`;document.querySelector('#listenButton').textContent='◌  Stop listening';hint.textContent='Listening for “Hey Eve”';setMood('listening')};
+  instance.onerror=event=>{if(event.error==='aborted'&&speechPaused)return;const messages={ 'not-allowed':'Microphone blocked. Allow it for this site in Chrome settings.','service-not-allowed':'Speech service unavailable. Check internet and Google Speech Services.','network':'Speech service needs an internet connection.','no-speech':'No speech heard; restarting the listener…','audio-capture':'Microphone is busy or unavailable.'};statusLine.textContent=messages[event.error]||`Listener issue: ${event.error}. Retrying…`};
+  instance.onend=()=>{if(listening&&!speechPaused)resumeRecognition();else if(!listening){hint.textContent='Tap once to wake Eve';setMood('idle')}};
+  instance.onresult=event=>{
+    let finalText='',partial='';for(let i=event.resultIndex;i<event.results.length;i++){const text=event.results[i][0].transcript;if(event.results[i].isFinal)finalText+=text;else partial+=text}
+    if(partial&&/hey eve|hello eve/i.test(partial))setMood('curious');if(!finalText)return;
+    const text=finalText.trim();
+    if(!wakeEnabled){answer(text);return}
+    if(!armed){
+      const combined=`${wakeBuffer} ${text}`.trim();
+      const wakeMatch=combined.match(/\b(?:hey|hello)[, ]+eve\b/i);
+      if(!wakeMatch){wakeBuffer=text.slice(-60);clearTimeout(wakeTimer);wakeTimer=setTimeout(()=>wakeBuffer='',1800);return}
+      const rest=combined.slice(wakeMatch.index+wakeMatch[0].length).replace(/^[,.! ]+/,'').trim();wakeBuffer='';clearTimeout(wakeTimer);
+      if(rest){armed=false;answer(rest)}else{armed=true;statusLine.textContent='Eve heard you. Go ahead!';hint.textContent='I’m listening…';say('Hi! What would you like to know?','curious')}
+    }else if(armed){armed=false;answer(text)}
+  };
+  return instance;
+}
+function startListening(){
+  if(!SpeechRecognition){makeRecognition();return}
+  if(!recognition)recognition=makeRecognition();if(!recognition)return;
+  recognition.lang=document.querySelector('#recognitionLanguage').value;listening=true;
+  try{recognition.start()}catch{statusLine.textContent='Listener is reconnecting. Tap Start listening again in a moment.'}
+}
+function stopListening(){listening=false;armed=false;speechPaused=false;wakeBuffer='';clearTimeout(wakeTimer);clearTimeout(restartTimer);try{recognition?.abort()}catch{}document.querySelector('#listenButton').textContent='⌁  Start listening';statusLine.textContent='Listening is off.';hint.textContent='Tap once to wake Eve';setMood('idle')}
+document.querySelector('#recognitionLanguage').onchange=()=>{if(listening){stopListening();startListening()}};
+document.querySelector('#listenButton').onclick=()=>listening?stopListening():startListening();
+document.querySelector('#wakeToggle').onclick=event=>{wakeEnabled=!wakeEnabled;event.currentTarget.classList.toggle('on',wakeEnabled);event.currentTarget.setAttribute('aria-checked',wakeEnabled);statusLine.textContent=wakeEnabled?'Wake word enabled. Say “Hey Eve”.':'Wake word off. Eve answers the next phrase she hears.'};
+document.querySelector('#testVoice').onclick=()=>say('Hello! I’m Eve. It’s so nice to meet you.','happy');
+
+// A quick tap wakes Eve; a deliberate hold opens the hidden control panel.
+let pressTimer,held=false;const hotspot=document.querySelector('#settingsHotspot');
+hotspot.onpointerdown=()=>{held=false;pressTimer=setTimeout(()=>{held=true;openSettings()},850)};
+['pointerup','pointerleave','pointercancel'].forEach(type=>hotspot.addEventListener(type,()=>clearTimeout(pressTimer)));
+hotspot.onclick=()=>{if(!held&&settings.classList.contains('hidden')&&!speaking){if(!listening&&SpeechRecognition){startListening();say('Hi! I’m Eve. I’m listening now. Just say “Hey Eve” when you’d like to chat.','happy')}else say('Hi! I’m Eve. Say “Hey Eve” if you’d like to chat.','happy')}};
+function openSettings(){settings.classList.remove('hidden');stopListening();window.speechSynthesis?.cancel();caption.style.opacity='0'}
+document.querySelector('#closeSettings').onclick=()=>{settings.classList.add('hidden');setMood('idle')};
+document.querySelector('#fullscreenButton').onclick=()=>document.documentElement.requestFullscreen?.().catch(()=>{});
+document.querySelector('#cameraButton').onclick=async event=>{
+  if(cameraStream){cameraStream.getTracks().forEach(track=>track.stop());cameraStream=null;document.querySelector('#camera').srcObject=null;document.querySelector('.camera-frame').classList.remove('active');document.querySelector('#cameraEmpty small').textContent='Camera is off';event.currentTarget.textContent='Enable camera';return}
+  try{cameraStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user'},audio:false});document.querySelector('#camera').srcObject=cameraStream;document.querySelector('.camera-frame').classList.add('active');event.currentTarget.textContent='Turn camera off'}catch{document.querySelector('#cameraEmpty small').textContent='Camera permission unavailable';statusLine.textContent='Allow camera access to preview it here.'}
+};
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&listening)stopListening()});
+window.addEventListener('beforeunload',()=>cameraStream?.getTracks().forEach(track=>track.stop()));
+function blink(){if(!settings.classList.contains('hidden')||speaking||listening)return;face.classList.add('blink');setTimeout(()=>{face.classList.remove('blink');if(Math.random()<.24){setTimeout(()=>{face.classList.add('blink');setTimeout(()=>face.classList.remove('blink'),180)},160)}},180)}
+setInterval(blink,3900+Math.random()*3100);
 if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
