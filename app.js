@@ -84,19 +84,27 @@ document.querySelector('#recognitionLanguage').onchange=()=>{if(listening){stopL
 document.querySelector('#listenButton').onclick=()=>listening?stopListening():startListening();
 document.querySelector('#wakeToggle').onclick=event=>{wakeEnabled=!wakeEnabled;event.currentTarget.classList.toggle('on',wakeEnabled);event.currentTarget.setAttribute('aria-checked',wakeEnabled);statusLine.textContent=wakeEnabled?'Wake word enabled. Say “Hey Eve”.':'Wake word off. Eve answers the next phrase she hears.'};
 document.querySelector('#testVoice').onclick=()=>say('Hello! I’m Eve. It’s so nice to meet you.','happy');
-document.querySelector('#checkSpeech').onclick=async()=>{
-  const result=document.querySelector('#diagnosticDetails'),summary=document.querySelector('#diagnosticStatus');
-  summary.textContent='Checking…';result.textContent='';const lines=[];
+document.querySelector('#checkSpeech').onclick=()=>{
+  const result=document.querySelector('#diagnosticDetails'),summary=document.querySelector('#diagnosticStatus'),button=document.querySelector('#checkSpeech');
+  const lines=[];result.textContent='';
   const isChrome=/Chrome\//i.test(navigator.userAgent)&&!/Edg\//i.test(navigator.userAgent);
   lines.push(`Browser: ${isChrome?'Chrome':'not Chrome'}${SpeechRecognition?' · speech API found':' · speech API missing'}`);
   lines.push(`Site: ${window.isSecureContext?'secure (HTTPS)':'not secure — use the GitHub Pages HTTPS link'}`);
   lines.push(`Network: ${navigator.onLine?'connected':'offline'}`);
   lines.push(`Language: ${document.querySelector('#recognitionLanguage').value}`);
-  try{const permission=await navigator.permissions?.query({name:'microphone'});if(permission)lines.push(`Mic permission: ${permission.state}`)}catch{}
-  try{if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia)throw new Error('Secure microphone access is unavailable. Open the HTTPS site in Chrome.');const stream=await navigator.mediaDevices.getUserMedia({audio:true});stream.getTracks().forEach(track=>track.stop());lines.push('Mic test: passed');summary.textContent='Microphone ready'}catch(error){lines.push(`Mic test: ${error.name==='NotAllowedError'?'blocked — allow microphone for this site and Chrome in Android settings':error.message||error.name}`);summary.textContent='Microphone needs attention'}
-  if(!SpeechRecognition){lines.push('Speech recognition: unsupported in this browser.');summary.textContent='Use Chrome on Android'}
-  else if(!navigator.onLine)lines.push('Speech recognition needs internet on this browser.');
-  result.textContent=lines.join('\n');
+  if(!SpeechRecognition){summary.textContent='Speech API unavailable';lines.push('Speech recognition cannot run in this browser. Try current Chrome on Android.');result.textContent=lines.join('\n');return}
+  if(!window.isSecureContext){summary.textContent='HTTPS required';lines.push('Speech recognition requires the GitHub Pages HTTPS address.');result.textContent=lines.join('\n');return}
+  if(!navigator.onLine){summary.textContent='Internet required';lines.push('Reconnect the tablet, then run this test again.');result.textContent=lines.join('\n');return}
+  const recognizer=new SpeechRecognition();recognizer.lang=document.querySelector('#recognitionLanguage').value;recognizer.continuous=false;recognizer.interimResults=true;recognizer.maxAlternatives=3;
+  let finished=false,timer;button.disabled=true;button.textContent='Listening…';summary.textContent='Starting speech recognition';
+  try{navigator.permissions?.query({name:'microphone'}).then(permission=>{lines.push(`Mic permission: ${permission.state}`);if(!finished)result.textContent=lines.join('\n')}).catch(()=>{})}catch{}
+  const finish=(message,success=false)=>{if(finished)return;finished=true;clearTimeout(timer);try{recognizer.abort()}catch{}button.disabled=false;button.textContent='Test speech recognition';summary.textContent=message;if(success)lines.push('Speech recognition: passed');result.textContent=lines.join('\n')};
+  recognizer.onstart=()=>{summary.textContent='Listening — say “Hey Eve” now';lines.push('Recognition session: started; speak now.')};
+  recognizer.onresult=event=>{let interim='';for(let i=event.resultIndex;i<event.results.length;i++){const item=event.results[i];const transcript=item[0].transcript.trim();if(item.isFinal){lines.push(`Recognized: “${transcript}”`);finish('Speech recognition works',true);return}else if(transcript)interim=transcript}result.textContent=[...lines,interim?`Hearing: “${interim}”`:''].filter(Boolean).join('\n')};
+  recognizer.onerror=event=>{const messages={'not-allowed':'Blocked: allow microphone for this site and for Chrome in Android settings.','service-not-allowed':'Speech service rejected the request. Check Google Speech Services and try English (United States).','network':'Recognition needs a working internet connection.','audio-capture':'Android could not open the microphone. Check Chrome mic access and close other mic apps.','language-not-supported':`The service does not support ${recognizer.lang}. Try English (United States).`,'no-speech':'No speech reached the recognizer.'};lines.push(`Recognition error: ${event.error}`);finish(messages[event.error]||`Recognition failed: ${event.error}`)};
+  recognizer.onend=()=>{if(!finished)finish('Recognition started but returned no words. Check tablet mic input, then retry.')};
+  timer=setTimeout(()=>finish('No result after 12 seconds. Speak close to the tablet microphone and retry.'),12000);
+  try{recognizer.start()}catch(error){finish(`Could not start recognition: ${error.name||'browser error'}`)}
 };
 
 // A quick tap wakes Eve; a deliberate hold opens the hidden control panel.
