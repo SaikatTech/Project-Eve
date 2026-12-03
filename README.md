@@ -11,7 +11,7 @@ A full-screen, installable Android tablet face for a robot exhibition. Tap Eve o
 
 ## Improve Android speech
 
-Wake-word recognition is supplied by the browser and Android speech service, so it can be more sensitive to accent, network, and background noise than desktop Chrome. In Eve’s settings, choose the closest English listening accent. Keep Chrome open while the robot is in use. If recognition stops, the app attempts to reconnect; its settings panel reports the browser’s microphone or speech-service error.
+Wake-word recognition is supplied by the browser and Android speech service, so it can be more sensitive to accent, network, and background noise than desktop Chrome. Use current Chrome on the tablet, open the GitHub Pages HTTPS link, keep an internet connection, and allow microphone access both for Chrome in Android app settings and for the site. In Eve’s settings, choose the closest English listening accent and tap **Run tablet voice check** for a diagnostic. Keep Chrome open in the foreground while the robot is in use.
 
 Eve’s available speaking voices come from Android’s text-to-speech engine. To add more, open Android **Settings → Accessibility → Text-to-speech output**, choose the preferred engine, then tap **Install voice data** and download English voices. Return to Eve’s settings and tap **Refresh voices**. The exact menu names vary by Lenovo/Android version. A website cannot install system voices itself. See [Android’s voice setup help](https://support.google.com/accessibility/android/answer/6006983).
 

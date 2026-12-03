@@ -46,6 +46,8 @@
         <div class="toggle-row"><div><b>Wake word</b><small>“Hey Eve” or “Hello Eve”</small></div><button id="wakeToggle" class="toggle on" role="switch" aria-checked="true"><i></i></button></div>
         <div class="button-row"><button id="listenButton" class="primary-button">⌁ &nbsp; Start listening</button><button id="testVoice" class="secondary-button">Test voice</button></div>
         <p id="speechStatus" class="status-line">Speech is ready when you are.</p>
+        <div class="diagnostic-row"><button id="checkSpeech" class="text-button">Run tablet voice check</button><span id="diagnosticStatus">Not checked</span></div>
+        <p id="diagnosticDetails" class="diagnostic-details" aria-live="polite"></p>
       </article>
 
       <article class="panel about-panel">

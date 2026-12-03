@@ -7,7 +7,7 @@ const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition
 let recognition=null,listening=false,wakeEnabled=true,armed=false,voices=[],cameraStream=null,speaking=false,speechPaused=false,restartTimer,wakeBuffer='',wakeTimer;
 
 function setMood(mood){face.className=`face mood-${mood}`;face.setAttribute('aria-label',`Eve is ${mood}`)}
-function resumeRecognition(){if(!listening||speechPaused||!recognition)return;clearTimeout(restartTimer);restartTimer=setTimeout(()=>{try{recognition.start()}catch{}},450)}
+function resumeRecognition(){if(!listening||speechPaused||!recognition)return;clearTimeout(restartTimer);restartTimer=setTimeout(()=>{try{recognition.start()}catch(error){if(error.name==='InvalidStateError')return;listening=false;document.querySelector('#listenButton').textContent='⌁  Start listening';statusLine.textContent=`Could not restart listening: ${error.name||'browser error'}. Tap to retry.`}},450)}
 function say(text,mood='happy'){
   if(!('speechSynthesis'in window)){statusLine.textContent='Speech output is unavailable on this device.';return}
   window.speechSynthesis.cancel();
@@ -54,9 +54,9 @@ creator.oninput=()=>{localStorage.setItem('eve-builder',creator.value.trim());do
 
 function makeRecognition(){
   if(!SpeechRecognition){statusLine.textContent='Speech recognition is unavailable here. Try updated Chrome and Google Speech Services.';return null}
-  const instance=new SpeechRecognition();instance.lang=document.querySelector('#recognitionLanguage').value;instance.continuous=true;instance.interimResults=true;instance.maxAlternatives=3;
+  const instance=new SpeechRecognition();instance.lang=document.querySelector('#recognitionLanguage').value;instance.continuous=!/Android/i.test(navigator.userAgent);instance.interimResults=true;instance.maxAlternatives=3;
   instance.onstart=()=>{listening=true;statusLine.textContent=`Listening for “Hey Eve” · ${instance.lang}`;document.querySelector('#listenButton').textContent='◌  Stop listening';hint.textContent='Listening for “Hey Eve”';setMood('listening')};
-  instance.onerror=event=>{if(event.error==='aborted'&&speechPaused)return;const messages={ 'not-allowed':'Microphone blocked. Allow it for this site in Chrome settings.','service-not-allowed':'Speech service unavailable. Check internet and Google Speech Services.','network':'Speech service needs an internet connection.','no-speech':'No speech heard; restarting the listener…','audio-capture':'Microphone is busy or unavailable.'};statusLine.textContent=messages[event.error]||`Listener issue: ${event.error}. Retrying…`};
+  instance.onerror=event=>{if(event.error==='aborted'&&speechPaused)return;const messages={ 'not-allowed':'Microphone blocked. Allow it for this site and for Chrome in Android settings.','service-not-allowed':'Speech service unavailable. Check Google Speech Services and try Chrome.','network':'Speech service needs an internet connection.','no-speech':'No speech heard; restarting the listener…','audio-capture':'Microphone is busy or unavailable.','language-not-supported':`This speech service does not support ${instance.lang}. Try English (United States).`};statusLine.textContent=messages[event.error]||`Listener issue: ${event.error}. Retrying…`;if(['not-allowed','service-not-allowed','audio-capture','language-not-supported'].includes(event.error)){listening=false;document.querySelector('#listenButton').textContent='⌁  Start listening';hint.textContent='Tap once to retry';}};
   instance.onend=()=>{if(listening&&!speechPaused)resumeRecognition();else if(!listening){hint.textContent='Tap once to wake Eve';setMood('idle')}};
   instance.onresult=event=>{
     let finalText='',partial='';for(let i=event.resultIndex;i<event.results.length;i++){const text=event.results[i][0].transcript;if(event.results[i].isFinal)finalText+=text;else partial+=text}
@@ -77,13 +77,27 @@ function startListening(){
   if(!SpeechRecognition){makeRecognition();return}
   if(!recognition)recognition=makeRecognition();if(!recognition)return;
   recognition.lang=document.querySelector('#recognitionLanguage').value;listening=true;
-  try{recognition.start()}catch{statusLine.textContent='Listener is reconnecting. Tap Start listening again in a moment.'}
+  try{recognition.start()}catch(error){listening=false;document.querySelector('#listenButton').textContent='⌁  Start listening';statusLine.textContent=error.name==='InvalidStateError'?'Listener is already starting. Wait a moment.':`Could not start listening: ${error.name||'browser error'}. Tap to retry.`}
 }
 function stopListening(){listening=false;armed=false;speechPaused=false;wakeBuffer='';clearTimeout(wakeTimer);clearTimeout(restartTimer);try{recognition?.abort()}catch{}document.querySelector('#listenButton').textContent='⌁  Start listening';statusLine.textContent='Listening is off.';hint.textContent='Tap once to wake Eve';setMood('idle')}
 document.querySelector('#recognitionLanguage').onchange=()=>{if(listening){stopListening();startListening()}};
 document.querySelector('#listenButton').onclick=()=>listening?stopListening():startListening();
 document.querySelector('#wakeToggle').onclick=event=>{wakeEnabled=!wakeEnabled;event.currentTarget.classList.toggle('on',wakeEnabled);event.currentTarget.setAttribute('aria-checked',wakeEnabled);statusLine.textContent=wakeEnabled?'Wake word enabled. Say “Hey Eve”.':'Wake word off. Eve answers the next phrase she hears.'};
 document.querySelector('#testVoice').onclick=()=>say('Hello! I’m Eve. It’s so nice to meet you.','happy');
+document.querySelector('#checkSpeech').onclick=async()=>{
+  const result=document.querySelector('#diagnosticDetails'),summary=document.querySelector('#diagnosticStatus');
+  summary.textContent='Checking…';result.textContent='';const lines=[];
+  const isChrome=/Chrome\//i.test(navigator.userAgent)&&!/Edg\//i.test(navigator.userAgent);
+  lines.push(`Browser: ${isChrome?'Chrome':'not Chrome'}${SpeechRecognition?' · speech API found':' · speech API missing'}`);
+  lines.push(`Site: ${window.isSecureContext?'secure (HTTPS)':'not secure — use the GitHub Pages HTTPS link'}`);
+  lines.push(`Network: ${navigator.onLine?'connected':'offline'}`);
+  lines.push(`Language: ${document.querySelector('#recognitionLanguage').value}`);
+  try{const permission=await navigator.permissions?.query({name:'microphone'});if(permission)lines.push(`Mic permission: ${permission.state}`)}catch{}
+  try{if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia)throw new Error('Secure microphone access is unavailable. Open the HTTPS site in Chrome.');const stream=await navigator.mediaDevices.getUserMedia({audio:true});stream.getTracks().forEach(track=>track.stop());lines.push('Mic test: passed');summary.textContent='Microphone ready'}catch(error){lines.push(`Mic test: ${error.name==='NotAllowedError'?'blocked — allow microphone for this site and Chrome in Android settings':error.message||error.name}`);summary.textContent='Microphone needs attention'}
+  if(!SpeechRecognition){lines.push('Speech recognition: unsupported in this browser.');summary.textContent='Use Chrome on Android'}
+  else if(!navigator.onLine)lines.push('Speech recognition needs internet on this browser.');
+  result.textContent=lines.join('\n');
+};
 
 // A quick tap wakes Eve; a deliberate hold opens the hidden control panel.
 let pressTimer,held=false;const hotspot=document.querySelector('#settingsHotspot');
