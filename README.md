@@ -6,7 +6,7 @@ A full-screen, installable Android tablet face for a robot exhibition. Tap Eve o
 
 1. Upload the files in this bundle to the root of a GitHub repository.
 2. In **Settings → Pages**, publish from the `main` branch and `/ (root)`.
-3. Open the HTTPS site in Chrome on the tablet, tap Eve once, and allow microphone access.
+3. Open the HTTPS site in Chrome on the tablet and tap Eve once to start the microphone. Allow microphone access if asked. A browser gesture is required before the site can listen; it does not silently activate the microphone on page load. The first tap now starts listening without speaking over the microphone.
 4. In Chrome, choose **⋮ → Add to Home screen** to install it. Pair the Bluetooth speaker in Android Bluetooth settings.
 
 ## Improve Android speech
