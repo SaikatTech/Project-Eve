@@ -12,3 +12,5 @@
 @media(max-width:720px){.settings{padding:20px 15px}.settings-header{gap:12px;margin-bottom:16px}.live-pill{display:none}.settings-grid{grid-template-columns:1fr;gap:10px}.panel{padding:17px}.camera-frame{height:180px}.face{gap:12vw;width:96vw;height:50vh;top:45%}.eye{width:clamp(120px,22vw,220px);height:clamp(190px,40vh,330px)}.mouth-wrap{top:81%;width:27vw;height:13vw}.hint{bottom:4vh}.cheek-left{left:8%}.cheek-right{right:8%}#caption{bottom:10%}}
 @media(orientation:portrait) and (max-width:720px){.face{width:90vw;gap:8vw}.eye{width:37vw;height:58vw}.mouth-wrap{top:79%;width:27vw;height:13vw}}
 @media(max-width:720px){.wave-sprite{left:76%;top:48%;font-size:18vw}}
+
+#referenceVideo{display:none;position:absolute;left:50%;top:50%;width:min(100vw,177.7778vh);height:min(100vh,56.25vw);transform:translate(-50%,-50%);border:0;background:#020304;pointer-events:none}.video-mode #referenceVideo{display:block}.video-mode .face,.video-mode .ambient,.video-mode #caption,.video-mode .hint{display:none!important}

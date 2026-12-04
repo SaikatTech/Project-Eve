@@ -1,6 +1,6 @@
 # Eve — robot face
 
-A full-screen, installable Android tablet face for a robot exhibition. The microphone is off by default. Press and hold the face to open her settings.
+A full-screen, installable Android tablet face for a robot exhibition. The microphone is off by default. Press and hold the face to open her settings. By default the linked reference video fills the face display, muted and looping; switch it off in **Face display** to use Eve’s animated eyes instead.
 
 In the control panel, **Eve listens** explicitly turns browser microphone use on or off. When it is off, the face keeps blinking and showing idle expressions without listening. The camera gesture option is separate and off by default.
 
@@ -33,3 +33,7 @@ You can use Gemini Live or ChatGPT Voice for the conversation and keep Eve as th
 - **ChatGPT Voice:** in the ChatGPT Android app, turn on **Settings → Voice → Background conversations**, start Voice, then switch back to Eve. Free voice access is limited and may vary by account.
 
 Keep Eve’s wake listener off while the other assistant is listening, so the two apps do not compete for the microphone. The assistant will speak through the paired Bluetooth speaker while Eve’s face animates independently. Without an API connection, Eve cannot display the assistant’s transcript or sync her mouth to its speech.
+
+## Reference video and Gemini Live
+
+The face display embeds the supplied YouTube clip directly in the page with player controls hidden and the video muted and looped. Muting avoids the clip taking audio focus or feeding its soundtrack back into Gemini Live. YouTube may still show its own logo or an embedding restriction message, and the browser or YouTube can block autoplay until the page is tapped. The exact clip audio cannot be played while guaranteeing Gemini Live will continue listening on the same tablet. Start Gemini Live first, return to Eve, then tap the face if the video has not started. In Eve settings, turn off **Use reference video** to return to the animated face.

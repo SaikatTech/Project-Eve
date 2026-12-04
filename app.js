@@ -2,12 +2,18 @@ const face=document.querySelector('#face');
 const settings=document.querySelector('#settings');
 const caption=document.querySelector('#caption');
 const hint=document.querySelector('#hint');
+const referenceVideo=document.querySelector('#referenceVideo');
+const referenceVideoToggle=document.querySelector('#referenceVideoToggle');
+const REFERENCE_VIDEO_ID='NJMnQrs4jKY';
 const statusLine=document.querySelector('#speechStatus');
 const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
 let recognition=null,listening=false,eveListeningEnabled=false,wakeEnabled=true,armed=false,voices=[],cameraStream=null,speaking=false,speechPaused=false,restartTimer,wakeBuffer='',wakeTimer,armedTimer;
 let handLandmarker=null,visionModule=null,visionFileset=null,detectFrame=0,lastDetection=0,lastVideoTime=-1,waveHistory=[],waveCooldownUntil=0,waveEnabled=false,waveSpeechEnabled=false;
 
 function setMood(mood){face.className=`face mood-${mood}`;face.setAttribute('aria-label',`Eve is ${mood}`)}
+function setReferenceVideo(enabled){const stage=document.querySelector('#stage');stage.classList.toggle('video-mode',enabled);referenceVideoToggle.classList.toggle('on',enabled);referenceVideoToggle.setAttribute('aria-checked',String(enabled));localStorage.setItem('eve-reference-video',String(enabled));if(enabled){const params=new URLSearchParams({autoplay:'1',mute:'1',controls:'0',playsinline:'1',loop:'1',playlist:REFERENCE_VIDEO_ID,enablejsapi:'1',rel:'0',fs:'0'});referenceVideo.src=`https://www.youtube-nocookie.com/embed/${REFERENCE_VIDEO_ID}?${params}`}else{referenceVideo.removeAttribute('src');referenceVideo.src='about:blank'}}
+referenceVideoToggle.onclick=()=>setReferenceVideo(!document.querySelector('#stage').classList.contains('video-mode'));
+setReferenceVideo(localStorage.getItem('eve-reference-video')!=='false');
 function biasForEve(recognizer){const Phrase=window.SpeechRecognitionPhrase;if(!Phrase||!('phrases'in recognizer))return;try{recognizer.phrases=[new Phrase('Hey Eve',9),new Phrase('Hello Eve',9),new Phrase('Eve',6)]}catch{}}
 function paintListeningSwitch(value){const button=document.querySelector('#eveListeningToggle');button.classList.toggle('on',value);button.setAttribute('aria-checked',String(value))}
 function resumeRecognition(){if(!listening||speechPaused||!recognition)return;clearTimeout(restartTimer);restartTimer=setTimeout(()=>{try{recognition.start()}catch(error){if(error.name==='InvalidStateError')return;listening=false;eveListeningEnabled=false;paintListeningSwitch(false);document.querySelector('#listenButton').textContent='⌁  Start wake listening';statusLine.textContent=`Could not restart listening: ${error.name||'browser error'}. Tap to retry.`}},450)}

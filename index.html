@@ -13,6 +13,7 @@
 <body>
   <main id="stage" aria-label="Eve robot face">
     <div class="ambient ambient-a"></div><div class="ambient ambient-b"></div>
+    <iframe id="referenceVideo" title="Eve reference face video" allow="autoplay; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" tabindex="-1" aria-hidden="true"></iframe>
     <div id="face" class="face mood-idle" role="img" aria-label="Eve is awake">
       <div class="eyes">
         <div class="eye eye-left"><i class="shine"></i></div>
@@ -74,6 +75,11 @@
         <div id="qaList"></div>
         <button id="addQa" class="secondary-button">＋ &nbsp; Add a question</button>
         <p class="privacy-note">Saved on this tablet. No API or account needed.</p>
+      </article>
+      <article class="panel tips-panel">
+        <div class="panel-title"><span class="panel-icon">▶</span><div><h2>Face display</h2><p>Show the linked reference clip full-screen.</p></div></div>
+        <div class="toggle-row"><div><b>Use reference video</b><small>Muted, looping video to keep Gemini Live audio free.</small></div><button id="referenceVideoToggle" class="toggle" role="switch" aria-checked="true"><i></i></button></div>
+        <p class="privacy-note">YouTube controls are hidden. The video must be permitted for embedding.</p>
       </article>
       <article class="panel tips-panel">
         <div class="panel-title"><span class="panel-icon">✧</span><div><h2>Exhibition mode</h2><p>A few ideas for Eve’s next trick.</p></div></div>
