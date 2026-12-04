@@ -4,11 +4,13 @@ const caption=document.querySelector('#caption');
 const hint=document.querySelector('#hint');
 const statusLine=document.querySelector('#speechStatus');
 const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
-let recognition=null,listening=false,wakeEnabled=true,armed=false,voices=[],cameraStream=null,speaking=false,speechPaused=false,restartTimer,wakeBuffer='',wakeTimer;
+let recognition=null,listening=false,eveListeningEnabled=false,wakeEnabled=true,armed=false,voices=[],cameraStream=null,speaking=false,speechPaused=false,restartTimer,wakeBuffer='',wakeTimer,armedTimer;
+let handLandmarker=null,visionModule=null,visionFileset=null,detectFrame=0,lastDetection=0,lastVideoTime=-1,waveHistory=[],waveCooldownUntil=0,waveEnabled=false,waveSpeechEnabled=false;
 
 function setMood(mood){face.className=`face mood-${mood}`;face.setAttribute('aria-label',`Eve is ${mood}`)}
 function biasForEve(recognizer){const Phrase=window.SpeechRecognitionPhrase;if(!Phrase||!('phrases'in recognizer))return;try{recognizer.phrases=[new Phrase('Hey Eve',9),new Phrase('Hello Eve',9),new Phrase('Eve',6)]}catch{}}
-function resumeRecognition(){if(!listening||speechPaused||!recognition)return;clearTimeout(restartTimer);restartTimer=setTimeout(()=>{try{recognition.start()}catch(error){if(error.name==='InvalidStateError')return;listening=false;document.querySelector('#listenButton').textContent='⌁  Start wake listening';statusLine.textContent=`Could not restart listening: ${error.name||'browser error'}. Tap to retry.`}},450)}
+function paintListeningSwitch(value){const button=document.querySelector('#eveListeningToggle');button.classList.toggle('on',value);button.setAttribute('aria-checked',String(value))}
+function resumeRecognition(){if(!listening||speechPaused||!recognition)return;clearTimeout(restartTimer);restartTimer=setTimeout(()=>{try{recognition.start()}catch(error){if(error.name==='InvalidStateError')return;listening=false;eveListeningEnabled=false;paintListeningSwitch(false);document.querySelector('#listenButton').textContent='⌁  Start wake listening';statusLine.textContent=`Could not restart listening: ${error.name||'browser error'}. Tap to retry.`}},450)}
 function say(text,mood='happy'){
   if(!('speechSynthesis'in window)){statusLine.textContent='Speech output is unavailable on this device.';return}
   window.speechSynthesis.cancel();
@@ -22,7 +24,12 @@ function say(text,mood='happy'){
   const finished=()=>{speaking=false;caption.style.opacity='0';speechPaused=false;setMood(mood);resumeRecognition()};
   utterance.onend=finished;utterance.onerror=finished;window.speechSynthesis.speak(utterance);
 }
+function normalizeQuestion(text){return text.toLowerCase().normalize('NFKC').replace(/[^\p{L}\p{N}\s]/gu,' ').replace(/\s+/g,' ').trim()}
+function savedAnswers(){try{return JSON.parse(localStorage.getItem('eve-answers')||'[]')}catch{return[]}}
 function answer(question){
+  const normalized=normalizeQuestion(question);
+  const custom=savedAnswers().filter(item=>item.question?.trim()&&item.answer?.trim()).sort((a,b)=>b.question.length-a.question.length).find(item=>normalized.includes(normalizeQuestion(item.question)));
+  if(custom){say(custom.answer,'happy');return}
   const q=question.toLowerCase();let reply;
   if(/your name|who are you|what are you/.test(q))reply="I'm Eve, a curious little robot with a big smile. It's lovely to meet you!";
   else if(/who (made|built|created) you|your creator/.test(q)){const name=localStorage.getItem('eve-builder');reply=name?`I was built by ${name}. They did a brilliant job, don't you think?`:"I was built by my brilliant human team. You can add their name in my settings!"}
@@ -52,45 +59,56 @@ document.querySelector('#voiceSelect').onchange=e=>localStorage.setItem('eve-voi
 document.querySelector('#rate').oninput=e=>document.querySelector('#rateValue').textContent=`${Number(e.target.value).toFixed(2).replace(/0$/,'')}×`;
 const creator=document.querySelector('#creator');creator.value=localStorage.getItem('eve-builder')||'';
 creator.oninput=()=>{localStorage.setItem('eve-builder',creator.value.trim());document.querySelector('#builderPreview').textContent=creator.value.trim()?`“I was built by ${creator.value.trim()}.”`:'“I was built by my brilliant human team.”'};
+const qaList=document.querySelector('#qaList');
+function saveQa(){localStorage.setItem('eve-answers',JSON.stringify(Array.from(qaList.querySelectorAll('.qa-entry')).map(row=>({question:row.querySelector('.qa-question').value.trim(),answer:row.querySelector('.qa-answer').value.trim()})).filter(item=>item.question||item.answer)))}
+function addQaRow(item={question:'',answer:''}){
+  const row=document.createElement('div');row.className='qa-entry';
+  const remove=document.createElement('button');remove.className='remove-qa';remove.type='button';remove.textContent='Remove';remove.onclick=()=>{row.remove();saveQa()};row.append(remove);
+  const qLabel=document.createElement('label');qLabel.textContent='Question or phrase';const qInput=document.createElement('input');qInput.className='qa-question';qInput.maxLength=120;qInput.placeholder='e.g. What time does the exhibition close?';qInput.value=item.question||'';qLabel.append(qInput);row.append(qLabel);
+  const aLabel=document.createElement('label');aLabel.textContent='Eve’s answer';const aInput=document.createElement('textarea');aInput.className='qa-answer';aInput.maxLength=500;aInput.placeholder='Write Eve’s reply…';aInput.value=item.answer||'';aLabel.append(aInput);row.append(aLabel);
+  qInput.oninput=saveQa;aInput.oninput=saveQa;qaList.append(row);
+}
+savedAnswers().forEach(addQaRow);document.querySelector('#addQa').onclick=()=>addQaRow();
 
 function makeRecognition(){
   if(!SpeechRecognition){statusLine.textContent='Speech recognition is unavailable here. Try updated Chrome and Google Speech Services.';return null}
   const instance=new SpeechRecognition();instance.lang=document.querySelector('#recognitionLanguage').value;instance.continuous=!/Android/i.test(navigator.userAgent);instance.interimResults=true;instance.maxAlternatives=3;biasForEve(instance);
-  instance.onstart=()=>{listening=true;statusLine.textContent=`Listening for “Hey Eve” · ${instance.lang}`;document.querySelector('#listenButton').textContent='◌  Stop listening';hint.textContent='Listening for “Hey Eve”';setMood('listening')};
-  instance.onerror=event=>{if(event.error==='aborted'&&speechPaused)return;const messages={ 'not-allowed':'Microphone blocked. Allow it for this site and for Chrome in Android settings.','service-not-allowed':'Speech service unavailable. Check Google Speech Services and try Chrome.','network':'Speech service needs an internet connection.','no-speech':'No speech heard; restarting the listener…','audio-capture':'Microphone is busy or unavailable.','language-not-supported':`This speech service does not support ${instance.lang}. Try English (United States).`};statusLine.textContent=messages[event.error]||`Listener issue: ${event.error}. Retrying…`;if(['not-allowed','service-not-allowed','audio-capture','language-not-supported'].includes(event.error)){listening=false;document.querySelector('#listenButton').textContent='⌁  Start wake listening';hint.textContent='Tap once to retry';}};
-  instance.onend=()=>{if(listening&&!speechPaused)resumeRecognition();else if(!listening){hint.textContent='Tap once to wake Eve';setMood('idle')}};
+  instance.onstart=()=>{listening=true;statusLine.textContent=`Listening for “Hey Eve” · ${instance.lang}`;document.querySelector('#listenButton').textContent='◌  Stop listening';hint.textContent=armed?'Go ahead — I’m listening':'Listening for “Hey Eve”';setMood(armed?'curious':'listening')};
+  instance.onerror=event=>{if(event.error==='aborted'&&speechPaused)return;const messages={ 'not-allowed':'Microphone blocked. Allow it for this site and for Chrome in Android settings.','service-not-allowed':'Speech service unavailable. Check Google Speech Services and try Chrome.','network':'Speech service needs an internet connection.','no-speech':'No speech heard; restarting the listener…','audio-capture':'Microphone is busy or unavailable.','language-not-supported':`This speech service does not support ${instance.lang}. Try English (United States).`};statusLine.textContent=messages[event.error]||`Listener issue: ${event.error}. Retrying…`;if(['not-allowed','service-not-allowed','audio-capture','language-not-supported'].includes(event.error)){listening=false;eveListeningEnabled=false;paintListeningSwitch(false);document.querySelector('#listenButton').textContent='⌁  Start wake listening';hint.textContent='Long-press for settings';}};
+  instance.onend=()=>{if(listening&&!speechPaused)resumeRecognition();else if(!listening){hint.textContent='Long-press for settings';setMood('idle')}};
   instance.onresult=event=>{
     let partial='';const finals=[];
     for(let i=event.resultIndex;i<event.results.length;i++){
       const result=event.results[i],alternatives=Array.from(result,alt=>alt.transcript.trim()).filter(Boolean);
       if(result.isFinal&&alternatives.length)finals.push(alternatives);else if(alternatives[0])partial+=` ${alternatives[0]}`;
     }
-    if(partial&&/hey|hello|eve|ivy|if|is/i.test(partial))setMood('curious');
     for(const alternatives of finals){
       if(!wakeEnabled){answer(alternatives[0]);break}
-      if(armed){armed=false;answer(alternatives[0]);break}
+      if(armed){armed=false;clearTimeout(armedTimer);answer(alternatives[0]);break}
       const combinedChoices=alternatives.map(text=>`${wakeBuffer} ${text}`.trim());
       // Android can transcribe “Hey Eve” as “he is” or “hey if”; consult alternatives too.
       const combined=combinedChoices.find(text=>/\b(?:hey|hello|hi|he)[,\s]+(?:eve|eevee|ivy|even|if|is)\b/i.test(text));
       if(!combined){wakeBuffer=alternatives[0].slice(-60);clearTimeout(wakeTimer);wakeTimer=setTimeout(()=>wakeBuffer='',1800);continue}
       const wakeMatch=combined.match(/\b(?:hey|hello|hi|he)[,\s]+(?:eve|eevee|ivy|even|if|is)\b/i);
       const rest=combined.slice(wakeMatch.index+wakeMatch[0].length).replace(/^[,.! ]+/,'').trim();wakeBuffer='';clearTimeout(wakeTimer);
-      if(rest){answer(rest)}else{armed=true;statusLine.textContent='Eve heard you. Go ahead!';hint.textContent='I’m listening…';say('Hi! What would you like to know?','curious')}
+      if(rest){answer(rest)}else{armed=true;statusLine.textContent='Eve heard you. Go ahead!';hint.textContent='Go ahead — I’m listening';setMood('curious');clearTimeout(armedTimer);armedTimer=setTimeout(()=>{if(armed&&listening){armed=false;say('Hi there! What would you like to know?','happy')}},6500)}
       break;
     }
   };
   return instance;
 }
 function startListening(){
-  if(!SpeechRecognition){makeRecognition();return}
+  if(!SpeechRecognition){makeRecognition();eveListeningEnabled=false;paintListeningSwitch(false);return}
   if(!recognition)recognition=makeRecognition();if(!recognition)return;
   recognition.lang=document.querySelector('#recognitionLanguage').value;listening=true;
   try{recognition.start()}catch(error){listening=false;document.querySelector('#listenButton').textContent='⌁  Start wake listening';statusLine.textContent=error.name==='InvalidStateError'?'Listener is already starting. Wait a moment.':`Could not start listening: ${error.name||'browser error'}. Tap to retry.`}
 }
-function stopListening(){listening=false;armed=false;speechPaused=false;wakeBuffer='';clearTimeout(wakeTimer);clearTimeout(restartTimer);try{recognition?.abort()}catch{}document.querySelector('#listenButton').textContent='⌁  Start wake listening';statusLine.textContent='Listening is off.';hint.textContent='Tap once to wake Eve';setMood('idle')}
+function stopListening(){listening=false;armed=false;speechPaused=false;wakeBuffer='';clearTimeout(armedTimer);clearTimeout(wakeTimer);clearTimeout(restartTimer);try{recognition?.abort()}catch{}document.querySelector('#listenButton').textContent='⌁  Start wake listening';statusLine.textContent='Listening is off.';hint.textContent='Long-press for settings';setMood('idle')}
+function setEveListening(enabled){eveListeningEnabled=enabled;paintListeningSwitch(enabled);if(enabled)startListening();else stopListening()}
 const recognitionLanguage=document.querySelector('#recognitionLanguage');recognitionLanguage.value=localStorage.getItem('eve-listen-language')||'en-IN';
 recognitionLanguage.onchange=()=>{localStorage.setItem('eve-listen-language',recognitionLanguage.value);if(listening){stopListening();startListening()}};
-document.querySelector('#listenButton').onclick=()=>listening?stopListening():startListening();
+document.querySelector('#eveListeningToggle').onclick=()=>setEveListening(!eveListeningEnabled);
+document.querySelector('#listenButton').onclick=()=>setEveListening(!eveListeningEnabled);
 document.querySelector('#wakeToggle').onclick=event=>{wakeEnabled=!wakeEnabled;event.currentTarget.classList.toggle('on',wakeEnabled);event.currentTarget.setAttribute('aria-checked',wakeEnabled);statusLine.textContent=wakeEnabled?'Wake word enabled. Say “Hey Eve”.':'Wake word off. Eve answers the next phrase she hears.'};
 document.querySelector('#testVoice').onclick=()=>say('Hello! I’m Eve. It’s so nice to meet you.','happy');
 document.querySelector('#checkSpeech').onclick=()=>{
@@ -120,16 +138,77 @@ document.querySelector('#checkSpeech').onclick=()=>{
 let pressTimer,held=false;const hotspot=document.querySelector('#settingsHotspot');
 hotspot.onpointerdown=()=>{held=false;pressTimer=setTimeout(()=>{held=true;openSettings()},850)};
 ['pointerup','pointerleave','pointercancel'].forEach(type=>hotspot.addEventListener(type,()=>clearTimeout(pressTimer)));
-hotspot.onclick=()=>{if(!held&&settings.classList.contains('hidden')&&!listening&&!speaking){startListening()}};
-function openSettings(){settings.classList.remove('hidden');stopListening();window.speechSynthesis?.cancel();caption.style.opacity='0'}
+hotspot.onclick=()=>{if(!held&&settings.classList.contains('hidden')&&eveListeningEnabled&&!listening&&!speaking)startListening()};
+function openSettings(){settings.classList.remove('hidden');setEveListening(false);window.speechSynthesis?.cancel();caption.style.opacity='0'}
 document.querySelector('#closeSettings').onclick=()=>{settings.classList.add('hidden');setMood(listening?'listening':'idle')};
 document.querySelector('#fullscreenButton').onclick=()=>document.documentElement.requestFullscreen?.().catch(()=>{});
-document.querySelector('#cameraButton').onclick=async event=>{
-  if(cameraStream){cameraStream.getTracks().forEach(track=>track.stop());cameraStream=null;document.querySelector('#camera').srcObject=null;document.querySelector('.camera-frame').classList.remove('active');document.querySelector('#cameraEmpty small').textContent='Camera is off';event.currentTarget.textContent='Enable camera';return}
-  try{cameraStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user'},audio:false});document.querySelector('#camera').srcObject=cameraStream;document.querySelector('.camera-frame').classList.add('active');event.currentTarget.textContent='Turn camera off'}catch{document.querySelector('#cameraEmpty small').textContent='Camera permission unavailable';statusLine.textContent='Allow camera access to preview it here.'}
+const cameraPreview=document.querySelector('#camera'),visionVideo=document.querySelector('#visionVideo'),cameraFrame=document.querySelector('.camera-frame'),cameraButton=document.querySelector('#cameraButton'),gestureStatus=document.querySelector('#gestureStatus'),waveToggle=document.querySelector('#waveToggle'),waveSpeechToggle=document.querySelector('#waveSpeechToggle'),waveSprite=document.querySelector('#waveSprite');
+function paintSwitch(element,value){element.classList.toggle('on',value);element.setAttribute('aria-checked',String(value))}
+async function startCamera(){
+  if(cameraStream)return;
+  if(!navigator.mediaDevices?.getUserMedia)throw new Error('Camera access requires an HTTPS page in a supported browser.');
+  cameraStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640},height:{ideal:480}},audio:false});
+  cameraPreview.srcObject=cameraStream;visionVideo.srcObject=cameraStream;cameraFrame.classList.add('active');
+  await Promise.all([cameraPreview.play().catch(()=>{}),visionVideo.play().catch(()=>{})]);
+  document.querySelector('#cameraEmpty small').textContent='Camera is on';cameraButton.textContent='Turn camera off';
+}
+function stopCamera(){
+  waveEnabled=false;paintSwitch(waveToggle,false);if(detectFrame)cancelAnimationFrame(detectFrame);detectFrame=0;
+  try{handLandmarker?.close()}catch{}handLandmarker=null;waveHistory=[];
+  cameraStream?.getTracks().forEach(track=>track.stop());cameraStream=null;cameraPreview.srcObject=null;visionVideo.srcObject=null;cameraFrame.classList.remove('active');
+  document.querySelector('#cameraEmpty small').textContent='Camera is off';cameraButton.textContent='Enable preview';gestureStatus.textContent='Camera off. Video is processed on this device.';
+}
+function handIsOpen(landmarks){return [[8,6],[12,10],[16,14],[20,18]].every(([tip,pip])=>landmarks[tip].y<landmarks[pip].y-.015)}
+function detectWave(landmarks,now){
+  if(!landmarks?.length||!handIsOpen(landmarks)){waveHistory=[];return}
+  waveHistory.push({x:landmarks[0].x,t:now});waveHistory=waveHistory.filter(point=>now-point.t<1700);
+  if(now<waveCooldownUntil||waveHistory.length<7)return;
+  const xs=waveHistory.map(point=>point.x),span=Math.max(...xs)-Math.min(...xs);let lastDirection=0,reversals=0;
+  for(let i=1;i<xs.length;i++){const dx=xs[i]-xs[i-1],direction=Math.abs(dx)>.025?Math.sign(dx):0;if(direction&&lastDirection&&direction!==lastDirection)reversals++;if(direction)lastDirection=direction}
+  if(span>.12&&reversals>=2){waveCooldownUntil=now+6500;waveHistory=[];greetWave()}
+}
+function greetWave(){
+  waveSprite.classList.remove('show');void waveSprite.offsetWidth;waveSprite.classList.add('show');setMood('happy');
+  setTimeout(()=>waveSprite.classList.remove('show'),2400);
+  if(waveSpeechEnabled&&!listening)say('Hello there!','happy');
+  else setTimeout(()=>{if(!speaking)setMood(listening?(armed?'curious':'listening'):'idle')},2000);
+}
+function runWaveLoop(){
+  if(!waveEnabled||!handLandmarker)return;
+  const now=performance.now();
+  if(visionVideo.readyState>=2&&visionVideo.currentTime!==lastVideoTime&&now-lastDetection>120){
+    lastVideoTime=visionVideo.currentTime;lastDetection=now;
+    try{const result=handLandmarker.detectForVideo(visionVideo,now);detectWave(result.landmarks?.[0],now)}catch(error){gestureStatus.textContent=`Hand tracking paused: ${error.message||'frame error'}`}
+  }
+  detectFrame=requestAnimationFrame(runWaveLoop);
+}
+async function setWaveDetection(enabled){
+  waveEnabled=enabled;paintSwitch(waveToggle,enabled);
+  if(!enabled){stopCamera();return}
+  gestureStatus.textContent='Starting camera and hand tracking…';
+  try{
+    await startCamera();if(!waveEnabled){stopCamera();return}
+    if(!visionModule)visionModule=await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3/vision_bundle.mjs');
+    if(!waveEnabled){stopCamera();return}
+    if(!visionFileset)visionFileset=await visionModule.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3/wasm');
+    if(!waveEnabled){stopCamera();return}
+    const options={baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',delegate:'GPU'},runningMode:'VIDEO',numHands:1,minHandDetectionConfidence:.6,minHandPresenceConfidence:.55,minTrackingConfidence:.55};
+    try{handLandmarker=await visionModule.HandLandmarker.createFromOptions(visionFileset,options)}catch{options.baseOptions.delegate='CPU';handLandmarker=await visionModule.HandLandmarker.createFromOptions(visionFileset,options)}
+    if(!waveEnabled){handLandmarker.close();handLandmarker=null;stopCamera();return}
+    gestureStatus.textContent='Wave an open hand from side to side to greet Eve.';lastVideoTime=-1;lastDetection=0;runWaveLoop();
+  }catch(error){gestureStatus.textContent=`Could not start wave detection: ${error.message||error.name||'camera/model error'}`;waveEnabled=false;paintSwitch(waveToggle,false);stopCamera()}
+}
+cameraButton.onclick=async()=>{
+  if(cameraStream){stopCamera();return}
+  try{await startCamera();gestureStatus.textContent='Camera preview is on. Enable Wave detection to greet Eve.'}
+  catch(error){document.querySelector('#cameraEmpty small').textContent='Camera permission unavailable';gestureStatus.textContent=error.message||'Allow camera access in browser settings.'}
 };
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&listening)stopListening()});
+waveToggle.onclick=()=>setWaveDetection(!waveEnabled);
+waveSpeechEnabled=localStorage.getItem('eve-wave-speech')==='true';paintSwitch(waveSpeechToggle,waveSpeechEnabled);
+waveSpeechToggle.onclick=()=>{waveSpeechEnabled=!waveSpeechEnabled;localStorage.setItem('eve-wave-speech',String(waveSpeechEnabled));paintSwitch(waveSpeechToggle,waveSpeechEnabled)};
+document.addEventListener('visibilitychange',()=>{if(document.hidden){if(listening)setEveListening(false);if(cameraStream)stopCamera()}});
 window.addEventListener('beforeunload',()=>cameraStream?.getTracks().forEach(track=>track.stop()));
-function blink(){if(!settings.classList.contains('hidden')||speaking||listening)return;face.classList.add('blink');setTimeout(()=>{face.classList.remove('blink');if(Math.random()<.24){setTimeout(()=>{face.classList.add('blink');setTimeout(()=>face.classList.remove('blink'),180)},160)}},180)}
+function blink(){if(!settings.classList.contains('hidden')||speaking)return;face.classList.add('blink');setTimeout(()=>{face.classList.remove('blink');if(Math.random()<.24){setTimeout(()=>{face.classList.add('blink');setTimeout(()=>face.classList.remove('blink'),180)},160)}},180)}
 setInterval(blink,3900+Math.random()*3100);
+setInterval(()=>{if(!settings.classList.contains('hidden')||speaking||listening||waveEnabled||waveSprite.classList.contains('show'))return;const mood=['happy','curious','sleepy','love'][Math.floor(Math.random()*4)];setMood(mood);setTimeout(()=>{if(!speaking&&!listening&&!waveEnabled)setMood('idle')},1300+Math.random()*900)},8000+Math.random()*7000);
 if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));

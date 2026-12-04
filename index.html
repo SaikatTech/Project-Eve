@@ -22,7 +22,7 @@
       <div class="mouth-wrap"><svg id="mouth" class="mouth" viewBox="0 0 220 110" aria-hidden="true"><path d="M5 7 C26 6 35 31 62 43 C99 61 121 61 158 43 C185 31 194 6 215 7 C211 51 182 93 110 102 C38 93 9 51 5 7Z" fill="currentColor"/></svg></div>
     </div>
     <div id="caption" aria-live="polite"></div>
-    <div id="hint" class="hint">Tap once to wake Eve</div>
+    <div id="hint" class="hint">Long-press for settings</div>
     <button id="settingsHotspot" aria-label="Open Eve settings. Press and hold."></button>
   </main>
 
@@ -43,7 +43,8 @@
         <select id="recognitionLanguage"><option value="en-IN">English (India)</option><option value="en-US">English (United States)</option><option value="en-GB">English (United Kingdom)</option><option value="en-AU">English (Australia)</option></select>
         <div class="range-row"><label class="field-label" for="rate">Speaking pace</label><span id="rateValue">1.0×</span></div>
         <input id="rate" type="range" min="0.75" max="1.25" step="0.05" value="1">
-        <div class="toggle-row"><div><b>Wake word</b><small>“Hey Eve” or “Hello Eve”</small></div><button id="wakeToggle" class="toggle on" role="switch" aria-checked="true"><i></i></button></div>
+        <div class="toggle-row"><div><b>Eve listens</b><small>Turn off to keep the mic free for Gemini or ChatGPT.</small></div><button id="eveListeningToggle" class="toggle" role="switch" aria-checked="false"><i></i></button></div>
+        <div class="toggle-row"><div><b>Wake word</b><small>“Hey Eve” or “Hello Eve” (when listening is on)</small></div><button id="wakeToggle" class="toggle on" role="switch" aria-checked="true"><i></i></button></div>
         <div class="button-row"><button id="listenButton" class="primary-button">⌁ &nbsp; Start wake listening</button><button id="testVoice" class="secondary-button">Test voice</button></div>
         <p id="speechStatus" class="status-line">Speech is ready when you are.</p>
         <p class="voice-help">Start wake listening here, then close settings. The mic stays active until you stop it or leave the page.</p>
@@ -62,9 +63,17 @@
       </article>
 
       <article class="panel camera-panel">
-        <div class="panel-title"><span class="panel-icon">◎</span><div><h2>Look around</h2><p>Optional camera preview for tracking experiments.</p></div></div>
+        <div class="panel-title"><span class="panel-icon">◎</span><div><h2>Wave hello</h2><p>Optional on-device hand tracking for a waving greeting.</p></div></div>
         <div class="camera-frame"><video id="camera" autoplay muted playsinline></video><div id="cameraEmpty"><span>◎</span><small>Camera is off</small></div></div>
-        <div class="camera-actions"><button id="cameraButton" class="secondary-button">Enable camera</button><span class="privacy-note">Preview stays on this device.</span></div>
+        <div class="toggle-row"><div><b>Wave detection</b><small>Recognize an open-palm wave</small></div><button id="waveToggle" class="toggle" role="switch" aria-checked="false"><i></i></button></div>
+        <div class="toggle-row"><div><b>Speak a greeting</b><small>Say “Hello!” when a wave is detected</small></div><button id="waveSpeechToggle" class="toggle" role="switch" aria-checked="false"><i></i></button></div>
+        <div class="camera-actions"><button id="cameraButton" class="secondary-button">Enable preview</button><span id="gestureStatus" class="privacy-note">Camera off. Video is processed on this device.</span></div>
+      </article>
+      <article class="panel qa-panel">
+        <div class="panel-title"><span class="panel-icon">✎</span><div><h2>Your exhibition answers</h2><p>Add questions and the answers Eve should say.</p></div></div>
+        <div id="qaList"></div>
+        <button id="addQa" class="secondary-button">＋ &nbsp; Add a question</button>
+        <p class="privacy-note">Saved on this tablet. No API or account needed.</p>
       </article>
       <article class="panel tips-panel">
         <div class="panel-title"><span class="panel-icon">✧</span><div><h2>Exhibition mode</h2><p>A few ideas for Eve’s next trick.</p></div></div>
@@ -75,6 +84,8 @@
     </div>
     <footer><span>EVE <i>●</i> EXHIBITION EDITION</span><button id="fullscreenButton">⛶ &nbsp; Fullscreen</button></footer>
   </section>
+  <video id="visionVideo" class="vision-video" autoplay muted playsinline aria-hidden="true" tabindex="-1"></video>
+  <div id="waveSprite" class="wave-sprite" aria-hidden="true">👋</div>
   <script src="app.js"></script>
 </body>
 </html>

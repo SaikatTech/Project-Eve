@@ -1,6 +1,8 @@
 # Eve — robot face
 
-A full-screen, installable Android tablet face for a robot exhibition. Tap Eve once to start the microphone; after that she listens for “Hey Eve” or “Hello Eve”. Press and hold the face to open her settings.
+A full-screen, installable Android tablet face for a robot exhibition. The microphone is off by default. Press and hold the face to open her settings.
+
+In the control panel, **Eve listens** explicitly turns browser microphone use on or off. When it is off, the face keeps blinking and showing idle expressions without listening. The camera gesture option is separate and off by default.
 
 ## Publish with GitHub Pages
 
@@ -15,4 +17,19 @@ Wake-word recognition is supplied by the browser and Android speech service, so 
 
 Eve’s available speaking voices come from Android’s text-to-speech engine. To add more, open Android **Settings → Accessibility → Text-to-speech output**, choose the preferred engine, then tap **Install voice data** and download English voices. Return to Eve’s settings and tap **Refresh voices**. The exact menu names vary by Lenovo/Android version. A website cannot install system voices itself. See [Android’s voice setup help](https://support.google.com/accessibility/android/answer/6006983).
 
-The camera preview is optional and currently does not perform face detection. Microphone and camera access require browser permission and an HTTPS site. The exhibition answers are built in; no API key is needed. Speech recognition may use the browser’s online service.
+Camera preview and hand-wave detection are optional. Microphone and camera access require browser permission and an HTTPS site. The exhibition answers are built in; no API key is needed. Speech recognition may use the browser’s online service.
+
+## Camera wave greeting and custom answers
+
+Turn on **Wave detection** in Eve’s settings to start the front camera and load the MediaPipe hand model. Hold an open hand up and wave side to side; Eve shows a waving-hand animation. **Speak a greeting** optionally plays a short spoken hello. The model runs in the browser on the tablet; the first use downloads the MediaPipe runtime and model, so internet is needed for setup. Camera access is off again when the page is hidden or the setting is switched off. See Google’s [MediaPipe Hand Landmarker guide](https://developers.google.com/edge/mediapipe/solutions/vision/hand_landmarker?tab=Web).
+
+Use **Your exhibition answers → Add a question** to save a phrase and reply on this tablet. Eve matches those phrases before her built-in answers. Entries stay in browser storage and do not require an API.
+
+## Use a full AI voice without configuring an API
+
+You can use Gemini Live or ChatGPT Voice for the conversation and keep Eve as the tablet’s face:
+
+- **Gemini Live:** start a Live conversation in the Gemini Android app, allow its Live notifications, then swipe Home and reopen Eve. Gemini says Live can continue while you use another app; it requires notifications for background use.
+- **ChatGPT Voice:** in the ChatGPT Android app, turn on **Settings → Voice → Background conversations**, start Voice, then switch back to Eve. Free voice access is limited and may vary by account.
+
+Keep Eve’s wake listener off while the other assistant is listening, so the two apps do not compete for the microphone. The assistant will speak through the paired Bluetooth speaker while Eve’s face animates independently. Without an API connection, Eve cannot display the assistant’s transcript or sync her mouth to its speech.
